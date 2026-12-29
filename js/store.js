@@ -104,6 +104,7 @@
   function saveState(state) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      pushSnapshotToCloud(state);
       return { ok: true };
     } catch (e) {
       return { ok: false, error: e && e.message ? e.message : "Bộ nhớ localStorage đầy" };
@@ -184,6 +185,45 @@
     return null;
   }
 
+  function cloudSnapshot(state) {
+    var shop = Object.assign({}, state.shop || {});
+    delete shop.cloudSyncUrl;
+    delete shop.customQrDataUrl;
+    var staff = (state.staff || []).map(function (s) {
+      var x = Object.assign({}, s);
+      delete x.pinHash;
+      return x;
+    });
+    return {
+      schemaVersion: state.schemaVersion,
+      shop: shop,
+      categories: state.categories || [],
+      sugarOptions: state.sugarOptions || [],
+      iceOptions: state.iceOptions || [],
+      menu: state.menu || [],
+      toppings: state.toppings || [],
+      ingredients: state.ingredients || [],
+      staff: staff,
+      orders: state.orders || [],
+      stockLogs: state.stockLogs || [],
+      shifts: state.shifts || [],
+      cashReconciliations: state.cashReconciliations || {}
+    };
+  }
+
+  function pushSnapshotToCloud(state) {
+    var url = (state && state.shop && state.shop.cloudSyncUrl || "").trim();
+    if (!url || typeof fetch !== "function") return Promise.resolve({ skipped: true });
+    return fetch(url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "syncSnapshot", snapshot: cloudSnapshot(state) })
+    }).then(function () { return { ok: true }; }).catch(function (err) {
+      return { ok: false, error: err && err.message ? err.message : "Lỗi đồng bộ toàn bộ dữ liệu" };
+    });
+  }
+
   function pushOrderToCloud(state, order) {
     var url = (state && state.shop && state.shop.cloudSyncUrl || "").trim();
     if (!url || typeof fetch !== "function") return Promise.resolve({ skipped: true });
@@ -213,6 +253,7 @@
     downloadCSV: downloadCSV,
     downloadJSON: downloadJSON,
     validateBackupObject: validateBackupObject,
+    pushSnapshotToCloud: pushSnapshotToCloud,
     pushOrderToCloud: pushOrderToCloud
   };
 })(window);

@@ -1960,7 +1960,6 @@
       if (res.lowStockWarnings && res.lowStockWarnings.length > 0 && Logic.canPerform(state, "import_stock")) {
         toast("⚠️ Sắp hết / âm kho: " + res.lowStockWarnings.slice(0, 3).join(", "), "warn");
       }
-      Store.pushOrderToCloud(state, res.order);
       showReceiptModal(res.order);
     };
 
