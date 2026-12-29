@@ -1,0 +1,9 @@
+{
+  "name": "MORRI Coffee POS",
+  "short_name": "MORRI POS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#faf6ee",
+  "theme_color": "#8b1e24",
+  "icons": []
+}

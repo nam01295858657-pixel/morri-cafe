@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#8b1e24">
+  <title>MORRI Coffee · POS & Quản lý Quán Cafe</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- MÀN HÌNH ĐĂNG NHẬP / PHÂN QUYỀN PIN -->
+  <div class="login-gate open" id="login-gate">
+    <div class="login-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="brand-logo" style="background:var(--primary);color:#fff;">M</div>
+        <div>
+          <div style="font-weight:800;font-size:16px;">MORRI · COFFEE · TEA · SIGNATURE</div>
+          <div class="small muted">Đăng nhập phân quyền theo mã PIN</div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:8px;">
+        <label>Chọn tài khoản</label>
+        <div class="role-pick-grid" id="login-account-list"></div>
+      </div>
+
+      <div class="field">
+        <label>Nhập mật khẩu / mã PIN</label>
+        <input type="password" id="login-pin-input" maxlength="32" placeholder="Nhập mật khẩu hoặc bấm phím số...">
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;" id="login-keypad">
+        <button type="button" class="opt-btn" data-k="1">1</button>
+        <button type="button" class="opt-btn" data-k="2">2</button>
+        <button type="button" class="opt-btn" data-k="3">3</button>
+        <button type="button" class="opt-btn" data-k="4">4</button>
+        <button type="button" class="opt-btn" data-k="5">5</button>
+        <button type="button" class="opt-btn" data-k="6">6</button>
+        <button type="button" class="opt-btn" data-k="7">7</button>
+        <button type="button" class="opt-btn" data-k="8">8</button>
+        <button type="button" class="opt-btn" data-k="9">9</button>
+        <button type="button" class="opt-btn" data-k="clr">Xoá</button>
+        <button type="button" class="opt-btn" data-k="0">0</button>
+        <button type="button" class="opt-btn" data-k="bk">⌫</button>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="btn-login-submit" style="padding:11px;font-size:14px;">🔓 Mở khoá vào quầy</button>
+      <div class="small muted" style="margin-top:10px;text-align:center;">
+        PIN thử mặc định: <b>Admin: 1234</b> · <b>Quản lý: 2222</b> · <b>Nhân viên: 1111</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-sticky-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">M</div>
+        <div>
+          <div class="brand-title" id="shop-name-hdr">MORRI · COFFEE · TEA · SIGNATURE</div>
+          <div class="brand-sub" id="shop-sub-hdr">92 Nguyễn Tài Thành · 0357 108 018 · Order tại quầy</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="pill-btn" id="btn-top-lock" title="Khoá màn hình / Đổi tài khoản bằng PIN">
+          <span>🔒</span>
+          <span id="top-staff-name">Chưa đăng nhập</span>
+          <span class="role-chip" id="top-role-badge">—</span>
+        </button>
+        <button class="pill-btn" id="btn-top-shift" title="Đi tới chấm công" style="display:none;">
+          <span>⏱</span>
+          <span id="top-shift-status">Chấm công</span>
+        </button>
+        <button class="pill-btn" id="btn-top-settings" title="Cài đặt quán, Web Sync & Sao lưu" style="display:none;">
+          <span>⚙️</span>
+          <span>Cài đặt</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" id="main-nav">
+      <button class="nav-tab active" data-tab="pos">🧾 Order tại quầy</button>
+      <button class="nav-tab" data-tab="orders">📋 Đơn hàng <span class="badge-count" id="nav-orders-count">0</span></button>
+      <button class="nav-tab" data-tab="inventory">📦 Kho &amp; Công thức <span class="badge-count badge-warn" id="nav-lowstock-count" style="display:none">0</span></button>
+      <button class="nav-tab" data-tab="menu">🍹 Menu &amp; Tuỳ chọn</button>
+      <button class="nav-tab" data-tab="staff">👥 Nhân viên &amp; Chấm công</button>
+      <button class="nav-tab" data-tab="report" id="nav-report-tab">📊 Chốt két &amp; Báo cáo</button>
+    </nav>
+  </div>
+
+  <main class="main-wrap">
+    <!-- TAB 1: ORDER TẠI QUẦY -->
+    <section class="view-panel active" id="tab-pos">
+      <div class="pos-grid">
+        <div class="pos-menu-col">
+          <div class="pos-sticky-bar">
+            <div class="toolbar">
+              <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="pos-search" placeholder="Tìm nhanh tên món (VD: muối, matcha, dừa, ô long)...">
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-held-orders">⏸ Đơn giữ (<span id="held-count">0</span>)</button>
+              <button class="btn btn-secondary btn-sm" id="btn-reprint-quick">🖨 In lại Bill cũ</button>
+            </div>
+            <div class="cat-pills" id="pos-cat-pills"></div>
+          </div>
+          <div id="pos-menu-sections"></div>
+        </div>
+
+        <aside class="cart-card" id="pos-cart-panel">
+          <div class="cart-head">
+            <div>
+              <strong>Giỏ hàng tại quầy</strong>
+              <div class="small muted" id="cart-item-count">0 ly/món</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-secondary btn-sm" id="btn-hold-cart" title="Giữ đơn tạm">Giữ đơn</button>
+              <button class="btn btn-outline btn-sm" id="btn-clear-cart">Xoá</button>
+            </div>
+          </div>
+
+          <div class="segmented" id="cart-order-type">
+            <button type="button" class="active" data-val="dinein">🪑 Tại quán</button>
+            <button type="button" data-val="takeaway">🛍 Mang đi</button>
+          </div>
+
+          <div class="field" style="margin:0;">
+            <input type="text" id="cart-table-note" placeholder="Số bàn / Thẻ rung / Tên khách (tuỳ chọn)">
+          </div>
+
+          <div class="cart-items" id="cart-items-list">
+            <div class="muted small" style="text-align:center;padding:24px 8px;">Chưa có món. Chạm vào món bên trái để chọn Size, Độ ngọt, Đá &amp; Topping.</div>
+          </div>
+
+          <div class="cart-summary">
+            <div class="sum-row">
+              <span class="muted">Tạm tính</span>
+              <strong id="cart-subtotal">0đ</strong>
+            </div>
+            <div class="sum-row" style="gap:8px;">
+              <span class="muted">Giảm giá</span>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <input type="number" id="cart-discount-val" min="0" value="0" style="width:82px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;text-align:right;">
+                <select id="cart-discount-type" style="padding:4px 6px;border:1px solid var(--border);border-radius:6px;">
+                  <option value="amount">VNĐ</option>
+                  <option value="percent">%</option>
+                </select>
+              </div>
+            </div>
+            <div class="sum-row sum-total">
+              <span>Tổng thanh toán</span>
+              <span id="cart-total">0đ</span>
+            </div>
+          </div>
+
+          <div class="segmented" id="cart-pay-method">
+            <button type="button" class="active" data-val="cash">💵 Tiền mặt</button>
+            <button type="button" data-val="transfer">🏦 Chuyển khoản QR</button>
+          </div>
+
+          <div id="pay-cash-box">
+            <div class="option-grid" id="quick-cash-btns" style="margin-bottom:6px;grid-template-columns:repeat(5,1fr);">
+              <button type="button" class="opt-btn" style="min-height:34px;padding:4px;" data-cash="exact">Đủ</button>
+              <button type="button" class="opt-btn" style="min-height:34px;padding:4px;" data-cash="50000">50k</button>
+              <button type="button" class="opt-btn" style="min-height:34px;padding:4px;" data-cash="100000">100k</button>
+              <button type="button" class="opt-btn" style="min-height:34px;padding:4px;" data-cash="200000">200k</button>
+              <button type="button" class="opt-btn" style="min-height:34px;padding:4px;" data-cash="500000">500k</button>
+            </div>
+            <div class="sum-row" style="gap:8px;margin-bottom:4px;">
+              <span class="small muted">Khách đưa:</span>
+              <input type="number" id="cart-cash-in" min="0" step="1000" value="0" style="width:130px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;text-align:right;font-weight:700;">
+            </div>
+            <div class="sum-row">
+              <span class="small muted">Tiền thối lại:</span>
+              <strong id="cart-change" style="color:var(--success);">0đ</strong>
+            </div>
+          </div>
+
+          <div id="pay-transfer-box" style="display:none;">
+            <div class="qr-box" id="cart-qr-preview"></div>
+          </div>
+
+          <button class="btn btn-primary btn-block" id="btn-checkout" style="padding:11px;font-size:14px;">
+            ✅ Thanh toán · In Bill &amp; Tem ly
+          </button>
+        </aside>
+      </div>
+
+      <div class="mobile-cart-bar" id="mobile-cart-bar">
+        <div>
+          <strong id="mob-cart-count">0 ly</strong> · <span id="mob-cart-total">0đ</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-jump-cart">Xem giỏ &amp; Thanh toán ↓</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: ĐƠN HÀNG -->
+    <section class="view-panel" id="tab-orders">
+      <div class="card">
+        <div class="card-title">
+          <span>Lịch sử đơn hàng tại quầy</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="date" id="orders-filter-date" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
+            <select id="orders-filter-status" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="paid">Đã thanh toán</option>
+              <option value="voided">Đã hủy / hoàn</option>
+            </select>
+            <input type="text" id="orders-filter-q" placeholder="Tìm mã đơn / món..." style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Thời gian</th>
+                <th>Loại / Bàn</th>
+                <th>Chi tiết món</th>
+                <th>Thu ngân</th>
+                <th>Thanh toán</th>
+                <th class="text-right">Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: KHO & CÔNG THỨC -->
+    <section class="view-panel" id="tab-inventory">
+      <div class="subtabs" id="inv-subtabs">
+        <button class="subtab active" data-invtab="stock">📦 Tồn kho &amp; Nhập nguyên liệu</button>
+        <button class="subtab" data-invtab="logs">📜 Lịch sử nhập / xuất kho</button>
+        <button class="subtab" data-invtab="recipes" id="subtab-recipes-btn">🧪 Công thức định lượng</button>
+      </div>
+
+      <div id="inv-panel-stock" class="card">
+        <div class="card-title">
+          <span>Tồn kho hiện tại (Quản lý &amp; Admin được nhập nguyên liệu)</span>
+          <button class="btn btn-primary btn-sm" id="btn-add-ingredient">+ Thêm nguyên liệu mới</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nguyên liệu</th>
+                <th>Đơn vị</th>
+                <th class="text-right">Tồn hiện tại</th>
+                <th class="text-right">Mức báo động</th>
+                <th class="text-right">Giá vốn/đv</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="inv-stock-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="inv-panel-logs" class="card" style="display:none;">
+        <div class="card-title">
+          <span>Nhật ký biến động kho</span>
+          <span class="small muted">Xuất bán, hoàn kho hủy đơn, nhập kho, kiểm kê</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Nguyên liệu</th>
+                <th>Loại</th>
+                <th class="text-right">Thay đổi</th>
+                <th class="text-right">Tồn sau</th>
+                <th>Mã/Ghi chú</th>
+                <th>Nhân viên</th>
+              </tr>
+            </thead>
+            <tbody id="inv-logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="inv-panel-recipes" class="card" style="display:none;">
+        <div class="card-title">
+          <span>Công thức định lượng (trừ kho theo từng món &amp; size / topping)</span>
+          <input type="text" id="recipe-search" placeholder="Tìm món hoặc topping..." style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Món / Topping</th>
+                <th>Phân loại</th>
+                <th>Định lượng trừ kho hiện tại</th>
+                <th>Chỉnh sửa</th>
+              </tr>
+            </thead>
+            <tbody id="inv-recipes-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MENU & TUỲ CHỌN -->
+    <section class="view-panel" id="tab-menu">
+      <div class="card">
+        <div class="card-title">
+          <span id="mgmt-menu-title">Đồ uống theo từng nhóm</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="mgmt-cat-filter" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;"></select>
+            <button class="btn btn-primary btn-sm" id="btn-add-menu-item">+ Thêm món</button>
+          </div>
+        </div>
+        <div id="mgmt-menu-sections"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Topping gọi thêm (Add-on)</span>
+            <button class="btn btn-primary btn-sm" id="btn-add-topping">+ Thêm topping</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Tên topping</th><th class="text-right">Giá</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody id="mgmt-topping-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="mgmt-options-card">
+          <div class="card-title">
+            <span>Tuỳ chọn Độ ngọt &amp; Lượng đá</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-primary btn-sm" id="btn-add-sugar">+ Độ ngọt</button>
+              <button class="btn btn-secondary btn-sm" id="btn-add-ice">+ Lượng đá</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Nhóm</th><th>Tên tuỳ chọn</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody id="mgmt-options-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: NHÂN VIÊN & CHẤM CÔNG -->
+    <section class="view-panel" id="tab-staff">
+      <div class="grid-2" id="staff-tab-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>⏱ Chấm công cho nhân viên (Quản lý)</span>
+            <span class="small muted">Admin không cần chấm công</span>
+          </div>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nhân viên</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái ca</th>
+                  <th>Thao tác nhanh</th>
+                </tr>
+              </thead>
+              <tbody id="quick-shift-tbody"></tbody>
+            </table>
+          </div>
+
+          <h4 style="margin:14px 0 8px 0;">Lịch sử chấm công gần đây</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nhân viên</th>
+                  <th>Vào ca</th>
+                  <th>Ra ca</th>
+                  <th class="text-right">Số giờ</th>
+                  <th class="text-right">Lương tạm</th>
+                </tr>
+              </thead>
+              <tbody id="shifts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="staff-admin-col">
+          <div class="card" id="staff-admin-card">
+            <div class="card-title">
+              <span>👥 Đặt tên, Mật khẩu &amp; Vai trò (Admin)</span>
+              <button class="btn btn-primary btn-sm" id="btn-add-staff">+ Thêm tài khoản</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Họ tên</th>
+                    <th>Quyền</th>
+                    <th class="text-right">Lương/giờ</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="staff-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="manager-perms-card">
+            <div class="card-title">
+              <span>🛡️ Phân quyền cho Quản lý (Admin chọn)</span>
+              <button class="btn btn-primary btn-sm" id="btn-save-mgr-perms">Lưu quyền Quản lý</button>
+            </div>
+            <div class="small muted" style="margin-bottom:8px;">Tích chọn những mục tài khoản <b>Quản lý</b> được phép sử dụng:</div>
+            <div id="mgr-perms-list" style="display:grid;grid-template-columns:1fr;gap:6px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CHỐT KÉT & BÁO CÁO CUỐI NGÀY -->
+    <section class="view-panel" id="tab-report">
+      <div class="card" id="report-z-card">
+        <div class="card-title">
+          <span>📊 Báo cáo Cuối ngày (Z-Report)</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="date" id="report-date" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
+            <button class="btn btn-secondary btn-sm" id="btn-export-orders-csv">⬇ CSV Đơn hàng</button>
+            <button class="btn btn-secondary btn-sm" id="btn-export-stock-csv">⬇ CSV Kho</button>
+            <button class="btn btn-secondary btn-sm" id="btn-export-shifts-csv">⬇ CSV Chấm công</button>
+            <button class="btn btn-primary btn-sm" id="btn-backup-json">💾 Sao lưu JSON</button>
+          </div>
+        </div>
+        <div class="stats-grid" id="report-stats-grid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" id="recon-card">
+          <div class="card-title">
+            <span>💵 Đối soát Két tiền mặt cuối ca</span>
+            <span class="small muted" id="recon-date-lbl"></span>
+          </div>
+          <div class="form-row">
+            <div class="field" id="recon-opening-field">
+              <label>Tiền đầu ca (VND)</label>
+              <input type="number" id="recon-opening" step="1000" min="0">
+            </div>
+            <div class="field">
+              <label>Tiền mặt đếm thực tế cuối ca (VND)</label>
+              <input type="number" id="recon-actual" step="1000" min="0" placeholder="Nhập số đếm két thực tế...">
+            </div>
+          </div>
+          <div id="recon-summary" class="small" style="margin-bottom:8px;"></div>
+          <div id="recon-saved-note" class="small muted" style="margin-bottom:8px;"></div>
+          <button class="btn btn-success btn-sm" id="btn-save-recon">Lưu đối soát két cuối ca</button>
+        </div>
+
+        <div class="card" id="report-lowstock-card">
+          <div class="card-title"><span>⚠️ Cảnh báo nguyên liệu sắp hết / âm (chỉ xem)</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Nguyên liệu</th><th class="text-right">Tồn</th><th class="text-right">Tối thiểu</th></tr>
+              </thead>
+              <tbody id="report-lowstock-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="report-top-card">
+        <div class="card-title"><span>🏆 Món bán chạy trong ngày</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Món (Size)</th><th class="text-right">Số ly</th><th class="text-right">Doanh thu</th></tr>
+            </thead>
+            <tbody id="report-top-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="modal-title">Chi tiết</span>
+        <button class="btn btn-outline btn-sm" id="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Vùng in Bill & Tem Ly tách riêng cho @media print -->
+  <div id="print-output-root" style="display:none;"></div>
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script defer src="js/data.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/logic.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
