@@ -3,6 +3,7 @@
 
   var STORAGE_KEY = "morri_pos_state_v1";
   var DRAFT_KEY = "morri_pos_draft_cart_v1";
+  var cloudSyncChain = Promise.resolve();
 
   function pad2(n) { return n < 10 ? "0" + n : String(n); }
   function localDateStr(dateInput) {
@@ -214,14 +215,21 @@
   function pushSnapshotToCloud(state) {
     var url = (state && state.shop && state.shop.cloudSyncUrl || "").trim();
     if (!url || typeof fetch !== "function") return Promise.resolve({ skipped: true });
-    return fetch(url, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "syncSnapshot", snapshot: cloudSnapshot(state) })
-    }).then(function () { return { ok: true }; }).catch(function (err) {
-      return { ok: false, error: err && err.message ? err.message : "Lỗi đồng bộ toàn bộ dữ liệu" };
-    });
+    var body = JSON.stringify({ action: "syncSnapshot", snapshot: cloudSnapshot(state) });
+    var request = function () {
+      return fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: body,
+        keepalive: true
+      }).then(function () { return { ok: true }; }).catch(function (err) {
+        return { ok: false, error: err && err.message ? err.message : "Lỗi đồng bộ toàn bộ dữ liệu" };
+      });
+    };
+    // Chờ snapshot trước hoàn tất để không ghi đè chéo khi thao tác liên tiếp.
+    cloudSyncChain = cloudSyncChain.then(request, request);
+    return cloudSyncChain;
   }
 
   function pushOrderToCloud(state, order) {
