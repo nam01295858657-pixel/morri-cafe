@@ -90,6 +90,7 @@
     if (!Array.isArray(parsed.shop.managerPerms) || (parsed.schemaVersion || 1) < 4) {
       parsed.shop.managerPerms = fresh.shop.managerPerms.slice();
     }
+    if (!Array.isArray(parsed.replacedShiftKeys)) parsed.replacedShiftKeys = [];
     parsed.schemaVersion = 4;
     return parsed;
   }
@@ -222,6 +223,7 @@
       orders: state.orders || [],
       stockLogs: state.stockLogs || [],
       shifts: state.shifts || [],
+      replacedShiftKeys: state.replacedShiftKeys || [],
       cashReconciliations: state.cashReconciliations || {}
     };
   }
@@ -229,7 +231,9 @@
   function pushSnapshotToCloud(state) {
     var url = (state && state.shop && state.shop.cloudSyncUrl || "").trim();
     if (!url || typeof fetch !== "function") return Promise.resolve({ skipped: true });
-    var body = JSON.stringify({ action: "syncSnapshot", snapshot: cloudSnapshot(state) });
+    var snap = cloudSnapshot(state);
+    var sentReplacedCount = (snap.replacedShiftKeys || []).length;
+    var body = JSON.stringify({ action: "syncSnapshot", snapshot: snap });
     notifySync("syncing", "Đang đồng bộ Sheet...");
     var request = function () {
       return fetch(url, {
@@ -241,6 +245,10 @@
         return resp.json().catch(function () { return { ok: resp.ok }; });
       }).then(function (data) {
         if (data && data.ok) {
+          if (sentReplacedCount > 0 && Array.isArray(state.replacedShiftKeys)) {
+            state.replacedShiftKeys = state.replacedShiftKeys.slice(sentReplacedCount);
+            saveState(state, { skipSync: true });
+          }
           notifySync("ok", "Đã đồng bộ Sheet (" + localTimeStr().slice(0, 5) + ")");
           return data;
         }

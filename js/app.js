@@ -1409,8 +1409,9 @@
     }
 
     var shifts = state.shifts.slice(0, 60);
+    var canEditShift = Logic.canPerform(state, "shift");
     if (shifts.length === 0) {
-      document.getElementById("shifts-tbody").innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">Chưa có dữ liệu chấm công.</td></tr>';
+      document.getElementById("shifts-tbody").innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">Chưa có dữ liệu chấm công.</td></tr>';
     } else {
       document.getElementById("shifts-tbody").innerHTML = shifts.map(function (sh) {
         var hrs = sh.checkOutAt ? (Math.round((sh.workMinutes / 60) * 100) / 100) + "h" : '<span class="status-pill st-ok">Đang làm</span>';
@@ -1421,6 +1422,7 @@
             '<td class="small">' + (sh.checkOutLabel ? esc(sh.checkOutLabel) : "—") + '</td>' +
             '<td class="text-right">' + hrs + '</td>' +
             '<td class="text-right">' + (sh.checkOutAt ? Store.formatVND(sh.estimatedWage) : "—") + '</td>' +
+            '<td>' + (canEditShift ? '<button type="button" class="btn btn-outline btn-sm" data-edit-shift-id="' + esc(sh.id) + '">✏️ Sửa giờ</button>' : '') + '</td>' +
           '</tr>'
         );
       }).join("");
@@ -1452,6 +1454,37 @@
         );
       }).join("");
     }
+  }
+
+  function openEditShiftModal(sh) {
+    if (!Logic.canPerform(state, "shift")) { toast("Chỉ Quản lý hoặc Admin mới được sửa giờ chấm công.", "error"); return; }
+    var toInputVal = function (lbl, iso) {
+      var s = lbl ? String(lbl).trim().replace(" ", "T") : "";
+      if (s.length >= 16) return s.slice(0, 16);
+      if (iso) {
+        var d = new Date(iso);
+        if (!isNaN(d.getTime())) return Store.localDateTimeStr(d).replace(" ", "T").slice(0, 16);
+      }
+      return "";
+    };
+    var inVal = toInputVal(sh.checkInLabel, sh.checkInAt);
+    var outVal = toInputVal(sh.checkOutLabel, sh.checkOutAt);
+    openModal(
+      "Sửa giờ ca · " + sh.staffName,
+      '<div class="field"><label>Giờ vào ca *</label><input type="datetime-local" id="esh-in" value="' + esc(inVal) + '"></div>' +
+      '<div class="field" style="margin-top:10px;"><label>Giờ ra ca (để trống nếu đang làm)</label><div style="display:flex;gap:8px;align-items:center;"><input type="datetime-local" id="esh-out" value="' + esc(outVal) + '" style="flex:1;"><button type="button" class="btn btn-outline btn-sm" id="esh-clear-out">Xoá giờ ra</button></div></div>',
+      '<button type="button" class="btn btn-secondary" id="esh-cancel">Huỷ</button>' +
+      '<button type="button" class="btn btn-primary" id="esh-save">Lưu giờ ca</button>'
+    );
+    document.getElementById("esh-cancel").onclick = closeModal;
+    document.getElementById("esh-clear-out").onclick = function () { document.getElementById("esh-out").value = ""; };
+    document.getElementById("esh-save").onclick = function () {
+      var res = Logic.editShift(state, sh.id, document.getElementById("esh-in").value, document.getElementById("esh-out").value);
+      if (!res.ok) { toast(res.error, "error"); return; }
+      toast("Đã cập nhật giờ ca cho " + sh.staffName, "success");
+      closeModal();
+      renderAll();
+    };
   }
 
   function openStaffModal(member) {
@@ -2073,6 +2106,12 @@
         "success"
       );
       renderAll();
+    };
+    document.getElementById("shifts-tbody").onclick = function (e) {
+      var btn = closestEl(e.target, "button[data-edit-shift-id]");
+      if (!btn) return;
+      var sh = state.shifts.find(function (x) { return x.id === btn.getAttribute("data-edit-shift-id"); });
+      if (sh) openEditShiftModal(sh);
     };
     document.getElementById("btn-save-mgr-perms").onclick = function () {
       if (!Logic.canPerform(state, "edit_manager_perms")) {

@@ -445,6 +445,81 @@
     }
   }
 
+  function parseLocalDateTime(str) {
+    if (!str) return null;
+    var s = String(str).trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+    if (m) {
+      var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), 0);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    var dt = new Date(s);
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+
+  function editShift(state, shiftId, checkInInput, checkOutInput) {
+    if (!canPerform(state, "shift")) {
+      return { ok: false, error: "Chỉ Quản lý hoặc Admin mới được sửa giờ chấm công." };
+    }
+    var sh = (state.shifts || []).find(function (x) { return x.id === shiftId; });
+    if (!sh) return { ok: false, error: "Không tìm thấy ca làm cần sửa." };
+    var member = (state.staff || []).find(function (s) { return s.id === sh.staffId; });
+    if (member && member.roleKey === "admin") {
+      return { ok: false, error: "Admin không cần chấm công." };
+    }
+    var inDate = parseLocalDateTime(checkInInput);
+    if (!inDate) return { ok: false, error: "Giờ vào ca không hợp lệ." };
+
+    var outStr = String(checkOutInput || "").trim();
+    var outDate = null;
+    if (outStr) {
+      outDate = parseLocalDateTime(outStr);
+      if (!outDate) return { ok: false, error: "Giờ ra ca không hợp lệ." };
+      if (outDate.getTime() < inDate.getTime()) {
+        return { ok: false, error: "Giờ ra ca phải sau hoặc bằng giờ vào ca." };
+      }
+    }
+
+    var oldDate = sh.date;
+    var oldCheckInLabel = sh.checkInLabel;
+    var rate = (member ? Number(member.hourlyRate) : 0) || Number(sh.hourlyRate) || 0;
+
+    sh.date = Store.localDateStr(inDate);
+    sh.checkInAt = inDate.toISOString();
+    sh.checkInLabel = Store.localDateTimeStr(inDate);
+    sh.hourlyRate = rate;
+
+    if (outDate) {
+      var mins = Math.round((outDate.getTime() - inDate.getTime()) / 60000);
+      sh.checkOutAt = outDate.toISOString();
+      sh.checkOutLabel = Store.localDateTimeStr(outDate);
+      sh.workMinutes = mins;
+      sh.estimatedWage = Math.round((mins / 60) * rate);
+    } else {
+      sh.checkOutAt = null;
+      sh.checkOutLabel = "";
+      sh.workMinutes = 0;
+      sh.estimatedWage = 0;
+    }
+
+    if (oldDate !== sh.date || oldCheckInLabel !== sh.checkInLabel) {
+      if (!Array.isArray(state.replacedShiftKeys)) state.replacedShiftKeys = [];
+      state.replacedShiftKeys.push({
+        oldDate: oldDate,
+        staffId: sh.staffId,
+        oldCheckIn: oldCheckInLabel,
+        newDate: sh.date,
+        newCheckIn: sh.checkInLabel
+      });
+    }
+
+    state.shifts.sort(function (a, b) {
+      return String(b.checkInLabel || "").localeCompare(String(a.checkInLabel || ""));
+    });
+    Store.saveState(state);
+    return { ok: true, shift: sh };
+  }
+
   function computeDailyReport(state, dateStr) {
     var dayOrders = state.orders.filter(function (o) { return o.date === dateStr; });
     var paidOrders = dayOrders.filter(function (o) { return o.status === "paid"; });
@@ -512,6 +587,7 @@
     voidOrder: voidOrder,
     adjustStock: adjustStock,
     toggleShift: toggleShift,
+    editShift: editShift,
     computeDailyReport: computeDailyReport
   };
 })(window);
