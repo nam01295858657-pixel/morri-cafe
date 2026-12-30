@@ -259,6 +259,8 @@
     });
   }
 
+  var DEFAULT_CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbxaC2f-PzI1b4WbIx87QM0gZIHQhTX3I-FP4fCc0y35YGgy9P9ZBDqu43W0loGSNKk8dQ/exec";
+
   function buildInitialState() {
     return {
       schemaVersion: 4,
@@ -270,7 +272,7 @@
         bankAccount: "",
         bankOwner: "",
         customQrDataUrl: "",
-        cloudSyncUrl: "",
+        cloudSyncUrl: DEFAULT_CLOUD_SYNC_URL,
         requireManagerPinForVoid: true,
         openingCash: 1000000,
         managerPerms: [
@@ -306,6 +308,7 @@
   }
 
   global.MorriData = {
+    DEFAULT_CLOUD_SYNC_URL: DEFAULT_CLOUD_SYNC_URL,
     CATEGORIES: CATEGORIES,
     SUGAR_OPTIONS: SUGAR_OPTIONS,
     ICE_OPTIONS: ICE_OPTIONS,

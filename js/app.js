@@ -168,6 +168,11 @@
     ui.activeTab = "pos";
     switchTab("pos");
     toast("Xin chào " + res.member.name + " (" + res.member.role + ")", "success");
+    if (state.shop && state.shop.cloudSyncUrl) {
+      Store.pullFromCloud(state).then(function (r) {
+        if (r && r.ok && session.unlocked) renderAll();
+      });
+    }
   }
 
   // ===== ROLE VISIBILITY & HEADER =====
@@ -1830,6 +1835,25 @@
     document.getElementById("btn-login-submit").onclick = tryLogin;
 
     document.getElementById("btn-top-lock").onclick = lockSession;
+    document.getElementById("btn-top-sync").onclick = function () {
+      if (!state.shop || !state.shop.cloudSyncUrl) {
+        toast("Chưa cấu hình URL Google Sheets.", "warn");
+        return;
+      }
+      Store.pushSnapshotToCloud(state).then(function () {
+        return Store.pullFromCloud(state);
+      }).then(function (r) {
+        if (r && r.ok) { toast("Đã đồng bộ 2 chiều với Google Sheets!", "success"); renderAll(); }
+        else toast((r && r.error) || "Lỗi đồng bộ", "error");
+      });
+    };
+    Store.onSyncStatus(function (st) {
+      var lbl = document.getElementById("top-sync-status");
+      var btn = document.getElementById("btn-top-sync");
+      if (!lbl || !btn) return;
+      lbl.textContent = st.text;
+      btn.style.background = st.state === "ok" ? "#1f7a4c" : (st.state === "error" ? "#b91c1c" : "rgba(255,255,255,0.15)");
+    });
     document.getElementById("btn-top-settings").onclick = openSettingsModal;
     document.getElementById("btn-top-shift").onclick = function () { switchTab("staff"); };
 
